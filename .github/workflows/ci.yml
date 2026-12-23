@@ -1,0 +1,35 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - run: ruff check . && ruff format --check .
+      - run: mypy
+      - run: pytest --cov=recon --cov-fail-under=95
+      - name: Matching accuracy must not drop
+        run: python -m evals.run_eval --fail-under 0.99
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t recon .
+      - name: Start it and run the sample reconciliation
+        run: |
+          docker run -d --name recon -p 8000:8000 recon
+          curl --retry 15 --retry-delay 1 --retry-all-errors -fsS localhost:8000/api/health
+          curl -fsS -X POST localhost:8000/api/demo | grep -q '"at_risk"'
