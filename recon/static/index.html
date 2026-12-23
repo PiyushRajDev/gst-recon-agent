@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GST Recon Agent</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f5f7f8, #12181b);
+  --panel: light-dark(#ffffff, #1a2226);
+  --ink: light-dark(#14212b, #e6edf0);
+  --soft: light-dark(#52636f, #9db0ba);
+  --line: light-dark(#d9e0e4, #2c383e);
+  --brand: light-dark(#0b5f73, #5cc3d8);
+  --on-brand: light-dark(#ffffff, #0d1a1e);
+  --risk: light-dark(#b3401f, #f0916f);
+  --risk-soft: light-dark(#f7e4dd, #3b2720);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+main { max-width: 1180px; margin: 0 auto; padding: 28px 20px 64px; }
+h1 { font-size: 21px; margin: 0; }
+h2 { font-size: 16px; margin: 0 0 12px; }
+p { margin: 0; }
+.soft { color: var(--soft); }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 20px; margin-top: 18px; }
+.files { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; margin: 16px 0; }
+label { display: block; font-weight: 600; font-size: 14px; }
+label .soft { font-weight: 400; }
+input, select, textarea { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; width: 100%; margin-top: 5px; font-weight: 400; }
+button, .button { font: inherit; font-weight: 600; cursor: pointer; border-radius: 6px; padding: 8px 14px; border: 1px solid var(--brand); background: transparent; color: var(--brand); text-decoration: none; display: inline-block; }
+button.main { background: var(--brand); color: var(--on-brand); }
+button:disabled { opacity: .55; cursor: wait; }
+:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.between { justify-content: space-between; }
+.error { color: var(--risk); margin-top: 12px; }
+.headline { font-size: 26px; font-weight: 650; line-height: 1.3; margin-bottom: 16px; text-wrap: balance; }
+.headline strong { color: var(--risk); }
+.bar { display: flex; height: 30px; border-radius: 6px; overflow: hidden; background: var(--line); gap: 2px; }
+.bar span { background: var(--risk); min-width: 3px; }
+.bar span:first-child { background: var(--brand); }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 14px 24px; margin: 18px 0 0; }
+.facts dt { color: var(--soft); font-size: 13px; }
+.facts dd { margin: 0; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th { text-align: left; color: var(--soft); font-weight: 600; font-size: 13px; }
+th, td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tag { background: var(--risk-soft); color: var(--risk); border-radius: 4px; padding: 2px 7px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
+.answer { white-space: pre-wrap; margin-top: 14px; border-top: 1px solid var(--line); padding-top: 14px; }
+.answer:empty { display: none; }
+dialog { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); width: min(680px, 94vw); padding: 22px; }
+dialog::backdrop { background: rgb(0 0 0 / .5); }
+textarea { min-height: 300px; resize: vertical; }
+[hidden] { display: none !important; }
+@media (max-width: 820px) { .columns { grid-template-columns: 1fr; gap: 0; } .headline { font-size: 21px; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="row between">
+    <div>
+      <h1>GST Recon Agent</h1>
+      <p class="soft">Find the tax credit your GSTR-2B does not support, and what to do about it.</p>
+    </div>
+    <button id="again" hidden>Start another</button>
+  </div>
+
+  <form class="panel" id="start">
+    <h2>Compare purchase books with GSTR-2B</h2>
+    <div class="files">
+      <label>Purchase books<input type="file" name="books" accept=".xml,.csv,.xlsx" required>
+        <span class="soft">Tally XML, CSV or Excel</span></label>
+      <label>GSTR-2B<input type="file" name="gstr2b" accept=".json" required>
+        <span class="soft">JSON from the GST portal</span></label>
+      <label>Your GSTIN (optional)<input name="buyer" maxlength="15" autocomplete="off"></label>
+    </div>
+    <div class="row">
+      <button class="main">Reconcile</button>
+      <button type="button" id="demo">Try with sample data</button>
+    </div>
+    <p class="error" id="error" role="alert"></p>
+  </form>
+
+  <div id="results" hidden>
+    <section class="panel">
+      <p class="headline" id="headline"></p>
+      <div class="bar" id="bar" role="img"></div>
+      <dl class="facts" id="facts"></dl>
+      <p class="soft" id="quality" style="margin-top:14px"></p>
+    </section>
+
+    <div class="columns">
+      <section class="panel">
+        <h2>Ask about this run</h2>
+        <form id="ask" class="row" style="flex-wrap:nowrap">
+          <input name="question" aria-label="Question" required minlength="3" maxlength="1000"
+            placeholder="Which suppliers should we chase first?" style="margin:0">
+          <button class="main">Ask</button>
+        </form>
+        <div class="answer" id="answer" aria-live="polite"></div>
+      </section>
+      <section class="panel">
+        <h2>Suppliers with the most credit at risk</h2>
+        <div class="scroll"><table><thead><tr><th>Supplier</th><th class="num">At risk</th><th></th></tr></thead>
+          <tbody id="suppliers"></tbody></table></div>
+      </section>
+    </div>
+
+    <section class="panel">
+      <div class="row between" style="margin-bottom:12px">
+        <h2 style="margin:0">Differences to resolve</h2>
+        <div class="row">
+          <select id="filter" aria-label="Show" style="width:auto;margin:0"></select>
+          <a class="button" id="export">Download Excel</a>
+        </div>
+      </div>
+      <div class="scroll"><table>
+        <thead><tr><th>Difference</th><th>Supplier</th><th>Document</th><th class="num">Tax in books</th>
+          <th class="num">Tax in 2B</th><th>Next step</th></tr></thead>
+        <tbody id="rows"></tbody></table></div>
+      <p style="margin-top:14px"><button id="more">Show more</button></p>
+    </section>
+  </div>
+
+  <dialog id="draft" aria-labelledby="draft-title">
+    <h2 id="draft-title">Draft message</h2>
+    <p class="soft">Nothing is sent. Check it, then copy it into your email.</p>
+    <label style="margin-top:12px">Subject<input id="subject"></label>
+    <label style="margin-top:12px">Message<textarea id="body"></textarea></label>
+    <div class="row" style="margin-top:14px"><button class="main" id="copy">Copy message</button>
+      <button id="close">Close</button></div>
+  </dialog>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const inr = (v) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(v);
+const LABELS = {
+  VALUE_MISMATCH: "Different amount", TAX_HEAD_MISMATCH: "Wrong tax head", DOC_NO_MISMATCH: "Invoice number differs",
+  GSTIN_MISMATCH: "Supplier GSTIN differs", DUPLICATE_IN_BOOKS: "Entered twice", ITC_BLOCKED: "Credit not allowed",
+  MISSING_IN_2B: "Not in GSTR-2B", MISSING_IN_BOOKS: "Not in books",
+};
+const PAGE_SIZE = 25;
+let run = null, shown = 0;
+
+// textContent everywhere: names and numbers come from uploaded files.
+function el(tag, text = "", className = "") {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  node.className = className;
+  return node;
+}
+
+async function api(path, options) {
+  const reply = await fetch(path, options);
+  const data = await reply.json().catch(() => ({}));
+  if (!reply.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Something in the request was not accepted.");
+  return data;
+}
+
+async function busy(button, work, onError) {
+  button.disabled = true;
+  try { await work(); } catch (error) { onError(error.message); } finally { button.disabled = false; }
+}
+
+const startError = (message) => { $("error").textContent = message; };
+
+$("start").addEventListener("submit", (event) => {
+  event.preventDefault();
+  startError("");
+  busy(event.submitter, async () => show(await api("/api/runs", { method: "POST", body: new FormData($("start")) })), startError);
+});
+$("demo").addEventListener("click", () => {
+  startError("");
+  busy($("demo"), async () => show(await api("/api/demo", { method: "POST" })), startError);
+});
+$("again").addEventListener("click", () => location.reload());
+
+async function show({ run_id, summary: s }) {
+  run = `/api/runs/${run_id}`;
+  $("start").hidden = true;
+  $("results").hidden = $("again").hidden = false;
+  $("export").href = `${run}/export.xlsx`;
+
+  $("headline").replaceChildren(el("strong", inr(s.at_risk)), ` of ${inr(s.books_tax)} tax credit is not supported by this GSTR-2B`);
+  const risky = s.by_status.filter((r) => r.at_risk > 0).sort((a, b) => b.at_risk - a.at_risk);
+  const parts = [["Claimable now", s.claimable], ...risky.map((r) => [LABELS[r.status] ?? r.status, r.at_risk])];
+  $("bar").replaceChildren(...parts.map(([name, value], i) => {
+    const part = el("span");
+    part.style.flex = value;
+    part.style.opacity = i ? Math.max(0.35, 1 - (i - 1) * 0.13) : 1;
+    part.title = `${name}: ${inr(value)}`;
+    return part;
+  }));
+  $("bar").setAttribute("aria-label", parts.map(([n, v]) => `${n} ${inr(v)}`).join(", "));
+  const facts = [...parts, ["In GSTR-2B, not yet booked", s.not_booked]];
+  if (s.reversal_due) facts.push(["Credit notes not booked", s.reversal_due]);
+  $("facts").replaceChildren(...facts.map(([name, value]) => {
+    const box = el("div");
+    box.append(el("dt", name), el("dd", inr(value)));
+    return box;
+  }));
+  $("quality").textContent = `${s.books_documents} documents in books, ${s.gstr2b_documents} in GSTR-2B. `
+    + `${s.rows_left_out} rows could not be read. ${s.warnings} data warnings, listed in the Excel file.`;
+
+  const counts = s.by_status.filter((r) => r.status !== "MATCHED" && r.documents);
+  $("filter").replaceChildren(new Option("All differences", ""),
+    ...counts.map((r) => new Option(`${LABELS[r.status]} (${r.documents})`, r.status)));
+  await Promise.all([loadRows(true), loadSuppliers()]);
+}
+
+async function loadRows(reset) {
+  if (reset) { shown = 0; $("rows").replaceChildren(); }
+  const query = new URLSearchParams({ limit: PAGE_SIZE, offset: shown });
+  if ($("filter").value) query.set("status", $("filter").value);
+  const page = await api(`${run}/exceptions?${query}`);
+  for (const r of page.rows) {
+    const row = el("tr");
+    const kind = el("td");
+    kind.append(el("span", LABELS[r.status], "tag"));
+    if (r.confidence === "review") kind.append(el("div", "Confirm match", "soft"));
+    const supplier = el("td", r.supplier_name || "Unnamed");
+    supplier.append(el("div", r.supplier_gstin, "soft"));
+    if (r.gstr_gstin && r.gstr_gstin !== r.supplier_gstin) supplier.append(el("div", `In 2B: ${r.gstr_gstin}`, "soft"));
+    const doc = el("td", r.doc_no);
+    if (r.gstr_doc_no && r.gstr_doc_no !== r.doc_no) doc.append(el("div", `In 2B: ${r.gstr_doc_no}`, "soft"));
+    doc.append(el("div", r.doc_date, "soft"));
+    const next = el("td", r.action);
+    if (r.status === "MISSING_IN_2B") next.append(el("div", r.itc_reason, "soft"));
+    row.append(kind, supplier, doc,
+      el("td", r.status === "MISSING_IN_BOOKS" ? "None" : inr(r.books_tax), "num"),
+      el("td", r.status === "MISSING_IN_2B" || r.status === "DUPLICATE_IN_BOOKS" ? "None" : inr(r.gstr_tax), "num"), next);
+    $("rows").append(row);
+  }
+  shown += page.rows.length;
+  $("more").hidden = shown >= page.total;
+}
+$("filter").addEventListener("change", () => loadRows(true));
+$("more").addEventListener("click", () => busy($("more"), () => loadRows(false), alertError));
+const alertError = (message) => { $("answer").textContent = message; };
+
+async function loadSuppliers() {
+  const suppliers = await api(`${run}/suppliers?limit=6`);
+  $("suppliers").replaceChildren(...suppliers.filter((s) => s.at_risk > 0).map((s) => {
+    const row = el("tr");
+    const name = el("td", s.supplier_name || s.supplier_gstin);
+    name.append(el("div", `${s.exceptions} difference${s.exceptions === 1 ? "" : "s"}`, "soft"));
+    const button = el("button", "Draft message");
+    button.addEventListener("click", () => busy(button, async () => {
+      const draft = await api(`${run}/suppliers/${s.supplier_gstin}/followup`);
+      $("subject").value = draft.subject;
+      $("body").value = draft.body;
+      $("copy").textContent = "Copy message";
+      $("draft").showModal();
+    }, () => { button.textContent = "Nothing to ask"; }));
+    const cell = el("td", "", "num");
+    cell.append(button);
+    row.append(name, el("td", inr(s.at_risk), "num"), cell);
+    return row;
+  }));
+}
+$("close").addEventListener("click", () => $("draft").close());
+$("copy").addEventListener("click", async () => {
+  await navigator.clipboard.writeText($("body").value);
+  $("copy").textContent = "Copied";
+});
+
+$("ask").addEventListener("submit", (event) => {
+  event.preventDefault();
+  $("answer").textContent = "Checking the data…";
+  busy(event.submitter, async () => {
+    const reply = await api(`${run}/ask`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question: new FormData($("ask")).get("question") }),
+    });
+    $("answer").textContent = reply.text;
+    if (reply.unverified_amounts.length) {
+      $("answer").append(el("p", `Not confirmed by the data: ${reply.unverified_amounts.join(", ")}`, "error"));
+    }
+  }, alertError);
+});
+</script>
+</body>
+</html>
