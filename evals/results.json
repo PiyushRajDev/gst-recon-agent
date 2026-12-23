@@ -1,0 +1,69 @@
+{
+  "documents": 10179,
+  "seeds": [
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    108,
+    109,
+    110
+  ],
+  "accuracy": 0.9996,
+  "by_status": {
+    "MATCHED": {
+      "documents": 6787,
+      "recall": 0.9999,
+      "precision": 1.0
+    },
+    "VALUE_MISMATCH": {
+      "documents": 364,
+      "recall": 1.0,
+      "precision": 0.9945
+    },
+    "TAX_HEAD_MISMATCH": {
+      "documents": 92,
+      "recall": 1.0,
+      "precision": 1.0
+    },
+    "DOC_NO_MISMATCH": {
+      "documents": 550,
+      "recall": 0.9945,
+      "precision": 1.0
+    },
+    "GSTIN_MISMATCH": {
+      "documents": 171,
+      "recall": 1.0,
+      "precision": 1.0
+    },
+    "DUPLICATE_IN_BOOKS": {
+      "documents": 179,
+      "recall": 1.0,
+      "precision": 1.0
+    },
+    "ITC_BLOCKED": {
+      "documents": 107,
+      "recall": 1.0,
+      "precision": 1.0
+    },
+    "MISSING_IN_2B": {
+      "documents": 1468,
+      "recall": 1.0,
+      "precision": 0.9993
+    },
+    "MISSING_IN_BOOKS": {
+      "documents": 461,
+      "recall": 1.0,
+      "precision": 0.9957
+    }
+  },
+  "matched_by_plain_lookup": 0.8018,
+  "speed": {
+    "books_rows": 48552,
+    "gstr2b_rows": 43810,
+    "seconds": 4.3
+  }
+}
