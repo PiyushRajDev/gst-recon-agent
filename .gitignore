@@ -1,0 +1,12 @@
+__pycache__/
+*.egg-info/
+.venv/
+.env
+.coverage
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+build/
+data/
+*.db
+/reconciliation.xlsx
